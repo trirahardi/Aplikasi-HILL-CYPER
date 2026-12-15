@@ -2,8 +2,8 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/hill_cipher.dart';
-import '../theme/cyber_emerald_theme.dart';
-import '../widgets/glass_widgets.dart';
+import '../theme/app_theme.dart';
+import '../widgets/cipher_widgets.dart';
 import '../widgets/step_by_step_sheet.dart';
 
 enum _CipherMode { encrypt, decrypt }
@@ -11,7 +11,14 @@ enum _CipherMode { encrypt, decrypt }
 enum _KeyInputMode { numbers, text }
 
 class HomeScreen extends StatefulWidget {
-  const HomeScreen({super.key});
+  final bool isDarkMode;
+  final VoidCallback? onToggleTheme;
+
+  const HomeScreen({
+    super.key,
+    this.isDarkMode = false,
+    this.onToggleTheme,
+  });
 
   @override
   State<HomeScreen> createState() => _HomeScreenState();
@@ -73,8 +80,6 @@ class _HomeScreenState extends State<HomeScreen> {
     _keywordController.text = HillCipher.keyMatrixToText(matrix);
   }
 
-  /// Parses the current key matrix from either numeric grid or keyword text.
-  /// Returns null if any cell is empty/invalid or keyword length is wrong.
   List<List<int>>? _parseCurrentKeyMatrix() {
     if (_keyInputMode == _KeyInputMode.numbers) {
       final matrix = <List<int>>[];
@@ -113,7 +118,6 @@ class _HomeScreenState extends State<HomeScreen> {
 
   void _onKeyInputModeChanged(_KeyInputMode newMode) {
     if (_keyInputMode == newMode) return;
-    // Sync current valid matrix to the other representation before switching
     final currentMatrix = _parseCurrentKeyMatrix();
     setState(() {
       _keyInputMode = newMode;
@@ -141,7 +145,7 @@ class _HomeScreenState extends State<HomeScreen> {
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text(
-          'Kunci acak $_matrixSize×$_matrixSize valid berhasil dibuat (${HillCipher.keyMatrixToText(key)})',
+          'Kunci acak $_matrixSize×$_matrixSize valid dibuat (${HillCipher.keyMatrixToText(key)})',
         ),
         duration: const Duration(seconds: 2),
       ),
@@ -205,50 +209,48 @@ class _HomeScreenState extends State<HomeScreen> {
     final isKeyValid = validation?.isValid ?? false;
 
     return Scaffold(
-      body: AmbientBackground(
-        child: SafeArea(
-          child: Center(
-            child: ConstrainedBox(
-              constraints: const BoxConstraints(maxWidth: 520),
-              child: SingleChildScrollView(
-                keyboardDismissBehavior:
-                    ScrollViewKeyboardDismissBehavior.onDrag,
-                physics: const BouncingScrollPhysics(),
-                padding: const EdgeInsets.fromLTRB(18, 14, 18, 32),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    _buildHeader(),
+      body: SafeArea(
+        child: Center(
+          child: ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: SingleChildScrollView(
+              keyboardDismissBehavior: ScrollViewKeyboardDismissBehavior.onDrag,
+              physics: const BouncingScrollPhysics(),
+              padding: const EdgeInsets.fromLTRB(20, 18, 20, 36),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.stretch,
+                children: [
+                  _buildHeader(),
+                  const SizedBox(height: 20),
+                  _buildModeToggle(),
+                  const SizedBox(height: 16),
+                  _buildKeyCard(validation),
+                  const SizedBox(height: 14),
+                  _buildInputCard(),
+                  const SizedBox(height: 16),
+                  ValueListenableBuilder<TextEditingValue>(
+                    valueListenable: _textInputController,
+                    builder: (context, value, _) {
+                      final hasText = HillCipher.sanitizeText(
+                        value.text,
+                      ).isNotEmpty;
+                      final canProcess = isKeyValid && hasText;
+                      return PrimaryActionButton(
+                        label: _cipherMode == _CipherMode.encrypt
+                            ? 'Enkripsi Teks'
+                            : 'Dekripsi Teks',
+                        icon: _cipherMode == _CipherMode.encrypt
+                            ? Icons.lock_outline_rounded
+                            : Icons.lock_open_rounded,
+                        onPressed: canProcess ? _onProcess : null,
+                      );
+                    },
+                  ),
+                  if (_result != null) ...[
                     const SizedBox(height: 16),
-                    _buildModeToggle(),
-                    const SizedBox(height: 16),
-                    _buildKeyCard(validation),
-                    const SizedBox(height: 16),
-                    _buildInputCard(),
-                    const SizedBox(height: 16),
-                    ValueListenableBuilder<TextEditingValue>(
-                      valueListenable: _textInputController,
-                      builder: (context, value, _) {
-                        final hasText = HillCipher.sanitizeText(value.text)
-                            .isNotEmpty;
-                        final canProcess = isKeyValid && hasText;
-                        return GradientButton(
-                          label: _cipherMode == _CipherMode.encrypt
-                              ? 'Enkripsi Teks'
-                              : 'Dekripsi Teks',
-                          icon: _cipherMode == _CipherMode.encrypt
-                              ? Icons.lock_outline_rounded
-                              : Icons.lock_open_rounded,
-                          onPressed: canProcess ? _onProcess : null,
-                        );
-                      },
-                    ),
-                    if (_result != null) ...[
-                      const SizedBox(height: 18),
-                      _buildResultCard(_result!),
-                    ],
+                    _buildResultCard(_result!),
                   ],
-                ),
+                ],
               ),
             ),
           ),
@@ -258,88 +260,111 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildHeader() {
+    final p = context.palette;
+
     return Row(
       children: [
-        Container(
-          width: 42,
-          height: 42,
-          decoration: BoxDecoration(
-            gradient: CyberEmeraldColors.primaryGradient,
-            borderRadius: BorderRadius.circular(13),
-            boxShadow: [
-              BoxShadow(
-                color: CyberEmeraldColors.emerald.withValues(alpha: 0.35),
-                blurRadius: 14,
-                offset: const Offset(0, 4),
-              ),
-            ],
-          ),
-          alignment: Alignment.center,
-          child: Text(
-            'H',
-            style: CyberEmeraldTheme.monoStyle.copyWith(
-              fontSize: 20,
-              fontWeight: FontWeight.w900,
-              color: CyberEmeraldColors.onPrimary,
-            ),
-          ),
-        ),
+        const AppBrandMark(size: 36),
         const SizedBox(width: 12),
-        const Expanded(
+        Expanded(
           child: Column(
             crossAxisAlignment: CrossAxisAlignment.start,
             children: [
               Text(
                 'Hill Cipher',
                 style: TextStyle(
-                  fontSize: 19,
-                  fontWeight: FontWeight.w800,
-                  letterSpacing: -0.3,
-                  color: CyberEmeraldColors.textPrimary,
+                  fontSize: 18,
+                  fontWeight: FontWeight.w700,
+                  letterSpacing: -0.4,
+                  color: p.textPrimary,
+                  height: 1.15,
                 ),
               ),
+              const SizedBox(height: 2),
               Text(
-                'Mod 26 • A–Z • Vektor Kolom',
-                style: TextStyle(
-                  fontSize: 12,
-                  color: CyberEmeraldColors.textMuted,
+                'MOD 26 · A–Z · VEKTOR KOLOM',
+                style: AppTheme.mono.copyWith(
+                  fontSize: 10.5,
+                  fontWeight: FontWeight.w500,
+                  letterSpacing: 0.6,
+                  color: p.textMuted,
                 ),
               ),
             ],
           ),
         ),
-        // Matrix Size Toggle Pill (2x2 | 3x3)
-        GlassCard(
+        // Matrix Size Switcher (2×2 | 3×3)
+        Container(
           padding: const EdgeInsets.all(3),
-          borderRadius: 14,
+          decoration: BoxDecoration(
+            color: p.surfaceRecessed,
+            borderRadius: BorderRadius.circular(10),
+            border: Border.all(color: p.border),
+          ),
           child: Row(
             mainAxisSize: MainAxisSize.min,
             children: [_buildSizeChip(2, '2×2'), _buildSizeChip(3, '3×3')],
           ),
         ),
+        if (widget.onToggleTheme != null) ...[
+          const SizedBox(width: 8),
+          Tooltip(
+            message: widget.isDarkMode ? 'Mode Terang' : 'Mode Gelap',
+            child: InkWell(
+              onTap: widget.onToggleTheme,
+              borderRadius: BorderRadius.circular(10),
+              child: Container(
+                width: 34,
+                height: 34,
+                decoration: BoxDecoration(
+                  color: p.surface,
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(color: p.border),
+                ),
+                child: Icon(
+                  widget.isDarkMode
+                      ? Icons.light_mode_outlined
+                      : Icons.dark_mode_outlined,
+                  size: 17,
+                  color: p.textSecondary,
+                ),
+              ),
+            ),
+          ),
+        ],
       ],
     );
   }
 
   Widget _buildSizeChip(int size, String label) {
+    final p = context.palette;
     final active = _matrixSize == size;
+    final isLight = Theme.of(context).brightness == Brightness.light;
+
     return GestureDetector(
       onTap: () => _onMatrixSizeChanged(size),
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 180),
-        padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 6),
+        duration: const Duration(milliseconds: 160),
+        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
         decoration: BoxDecoration(
-          gradient: active ? CyberEmeraldColors.primaryGradient : null,
-          borderRadius: BorderRadius.circular(10),
+          color: active ? p.surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(7),
+          boxShadow: active && isLight
+              ? const [
+                  BoxShadow(
+                    color: Color(0x12000000),
+                    blurRadius: 3,
+                    offset: Offset(0, 1),
+                  ),
+                ]
+              : null,
         ),
         child: Text(
           label,
-          style: CyberEmeraldTheme.monoStyle.copyWith(
-            fontSize: 12.5,
-            fontWeight: FontWeight.w700,
-            color: active
-                ? CyberEmeraldColors.onPrimary
-                : CyberEmeraldColors.textSecondary,
+          style: AppTheme.mono.copyWith(
+            fontSize: 12,
+            fontWeight: active ? FontWeight.w700 : FontWeight.w500,
+            color: active ? p.textPrimary : p.textMuted,
           ),
         ),
       ),
@@ -347,15 +372,20 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildModeToggle() {
-    return GlassCard(
+    final p = context.palette;
+    return Container(
       padding: const EdgeInsets.all(4),
-      borderRadius: 16,
+      decoration: BoxDecoration(
+        color: p.surfaceRecessed,
+        borderRadius: BorderRadius.circular(12),
+        border: Border.all(color: p.border),
+      ),
       child: Row(
         children: [
           Expanded(
             child: _buildModeTab(
               label: 'Enkripsi',
-              icon: Icons.enhanced_encryption_outlined,
+              icon: Icons.lock_outline_rounded,
               active: _cipherMode == _CipherMode.encrypt,
               onTap: () => setState(() {
                 _cipherMode = _CipherMode.encrypt;
@@ -366,7 +396,7 @@ class _HomeScreenState extends State<HomeScreen> {
           Expanded(
             child: _buildModeTab(
               label: 'Dekripsi',
-              icon: Icons.no_encryption_gmailerrorred_outlined,
+              icon: Icons.lock_open_rounded,
               active: _cipherMode == _CipherMode.decrypt,
               onTap: () => setState(() {
                 _cipherMode = _CipherMode.decrypt;
@@ -385,34 +415,45 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool active,
     required VoidCallback onTap,
   }) {
+    final p = context.palette;
+    final isLight = Theme.of(context).brightness == Brightness.light;
+
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 200),
-        padding: const EdgeInsets.symmetric(vertical: 11),
+        duration: const Duration(milliseconds: 180),
+        padding: const EdgeInsets.symmetric(vertical: 10),
         decoration: BoxDecoration(
-          gradient: active ? CyberEmeraldColors.primaryGradient : null,
-          borderRadius: BorderRadius.circular(12),
+          color: active ? p.surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(9),
+          border: active && !isLight
+              ? Border.all(color: p.borderStrong, width: 0.8)
+              : null,
+          boxShadow: active && isLight
+              ? const [
+                  BoxShadow(
+                    color: Color(0x12000000),
+                    blurRadius: 4,
+                    offset: Offset(0, 1),
+                  ),
+                ]
+              : null,
         ),
         child: Row(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
             Icon(
               icon,
-              size: 16,
-              color: active
-                  ? CyberEmeraldColors.onPrimary
-                  : CyberEmeraldColors.textSecondary,
+              size: 15,
+              color: active ? p.textPrimary : p.textMuted,
             ),
             const SizedBox(width: 6),
             Text(
               label,
               style: TextStyle(
                 fontSize: 13.5,
-                fontWeight: FontWeight.w700,
-                color: active
-                    ? CyberEmeraldColors.onPrimary
-                    : CyberEmeraldColors.textSecondary,
+                fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+                color: active ? p.textPrimary : p.textMuted,
               ),
             ),
           ],
@@ -422,32 +463,33 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildKeyCard(KeyValidationResult? validation) {
+    final p = context.palette;
     final neededChars = _matrixSize * _matrixSize;
     final cleanedKeyword = HillCipher.sanitizeText(_keywordController.text);
 
-    return GlassCard(
+    return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          // Top Row: Title + [Angka | Teks] + Acak button
           Row(
             children: [
-              const Expanded(
+              Expanded(
                 child: Text(
                   'Kunci Matriks',
                   style: TextStyle(
-                    fontSize: 14,
-                    fontWeight: FontWeight.w700,
-                    color: CyberEmeraldColors.textPrimary,
+                    fontSize: 13.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.textPrimary,
                   ),
                 ),
               ),
+              // Angka | Teks switcher
               Container(
                 padding: const EdgeInsets.all(2),
                 decoration: BoxDecoration(
-                  color: CyberEmeraldColors.glassInnerCell,
-                  borderRadius: BorderRadius.circular(10),
-                  border: Border.all(color: CyberEmeraldColors.glassBorder),
+                  color: p.surfaceRecessed,
+                  borderRadius: BorderRadius.circular(8),
+                  border: Border.all(color: p.border),
                 ),
                 child: Row(
                   mainAxisSize: MainAxisSize.min,
@@ -467,36 +509,35 @@ class _HomeScreenState extends State<HomeScreen> {
                 ),
               ),
               const SizedBox(width: 8),
+              // Subtle Outlined Acak Button
               InkWell(
                 onTap: _onGenerateRandomKey,
-                borderRadius: BorderRadius.circular(10),
+                borderRadius: BorderRadius.circular(8),
                 child: Container(
                   padding: const EdgeInsets.symmetric(
                     horizontal: 10,
                     vertical: 6,
                   ),
                   decoration: BoxDecoration(
-                    color: CyberEmeraldColors.validBg,
-                    borderRadius: BorderRadius.circular(10),
-                    border: Border.all(
-                      color: CyberEmeraldColors.emerald.withValues(alpha: 0.35),
-                    ),
+                    color: p.surface,
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: p.borderStrong),
                   ),
-                  child: const Row(
+                  child: Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
                       Icon(
-                        Icons.casino_outlined,
-                        size: 15,
-                        color: CyberEmeraldColors.emeraldLight,
+                        Icons.shuffle_rounded,
+                        size: 14,
+                        color: p.textSecondary,
                       ),
-                      SizedBox(width: 4),
+                      const SizedBox(width: 5),
                       Text(
                         'Acak',
                         style: TextStyle(
                           fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: CyberEmeraldColors.emeraldLight,
+                          fontWeight: FontWeight.w600,
+                          color: p.textPrimary,
                         ),
                       ),
                     ],
@@ -505,17 +546,15 @@ class _HomeScreenState extends State<HomeScreen> {
               ),
             ],
           ),
-          const SizedBox(height: 14),
+          const SizedBox(height: 16),
 
-          // Key Input Body
           if (_keyInputMode == _KeyInputMode.numbers)
             _buildNumericMatrixGrid()
           else
             _buildKeywordInput(cleanedKeyword, neededChars),
 
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
 
-          // Real-time Validation Status Banner
           _buildValidationBanner(
             validation,
             cleanedKeyword.length,
@@ -531,25 +570,22 @@ class _HomeScreenState extends State<HomeScreen> {
     required bool active,
     required VoidCallback onTap,
   }) {
+    final p = context.palette;
     return GestureDetector(
       onTap: onTap,
       child: AnimatedContainer(
-        duration: const Duration(milliseconds: 160),
-        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+        duration: const Duration(milliseconds: 140),
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
         decoration: BoxDecoration(
-          color: active
-              ? CyberEmeraldColors.emerald.withValues(alpha: 0.25)
-              : Colors.transparent,
-          borderRadius: BorderRadius.circular(8),
+          color: active ? p.surface : Colors.transparent,
+          borderRadius: BorderRadius.circular(6),
         ),
         child: Text(
           label,
           style: TextStyle(
             fontSize: 11.5,
-            fontWeight: FontWeight.w600,
-            color: active
-                ? CyberEmeraldColors.emeraldLight
-                : CyberEmeraldColors.textMuted,
+            fontWeight: active ? FontWeight.w600 : FontWeight.w500,
+            color: active ? p.textPrimary : p.textMuted,
           ),
         ),
       ),
@@ -557,71 +593,101 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildNumericMatrixGrid() {
-    return Column(
-      children: List.generate(_matrixSize, (r) {
-        return Padding(
-          padding: EdgeInsets.only(bottom: r == _matrixSize - 1 ? 0 : 10),
-          child: Row(
-            children: List.generate(_matrixSize, (c) {
-              final ctrl = _matrixControllers[r * _matrixSize + c];
-              return Expanded(
-                child: Padding(
-                  padding: EdgeInsets.only(
-                    right: c == _matrixSize - 1 ? 0 : 10,
-                  ),
-                  child: TextField(
-                    controller: ctrl,
-                    keyboardType: const TextInputType.numberWithOptions(
-                      signed: true,
-                    ),
-                    textAlign: TextAlign.center,
-                    inputFormatters: [
-                      FilteringTextInputFormatter.allow(RegExp(r'^-?\d*')),
-                      LengthLimitingTextInputFormatter(4),
-                    ],
-                    style: CyberEmeraldTheme.monoStyle.copyWith(
-                      fontSize: 16,
-                      fontWeight: FontWeight.w700,
-                      color: CyberEmeraldColors.textPrimary,
-                    ),
-                    onChanged: (_) => setState(() => _result = null),
-                    decoration: InputDecoration(
-                      isDense: true,
-                      contentPadding: const EdgeInsets.symmetric(vertical: 12),
-                      filled: true,
-                      fillColor: CyberEmeraldColors.glassInnerCell,
-                      hintText: '0',
-                      hintStyle: CyberEmeraldTheme.monoStyle.copyWith(
-                        color: CyberEmeraldColors.textMuted.withValues(
-                          alpha: 0.4,
-                        ),
-                      ),
-                      enabledBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(
-                          color: CyberEmeraldColors.glassBorder,
-                        ),
-                      ),
-                      focusedBorder: OutlineInputBorder(
-                        borderRadius: BorderRadius.circular(12),
-                        borderSide: const BorderSide(
-                          color: CyberEmeraldColors.emerald,
-                          width: 1.5,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              );
-            }),
+    final p = context.palette;
+
+    return Row(
+      crossAxisAlignment: CrossAxisAlignment.center,
+      children: [
+        Padding(
+          padding: const EdgeInsets.only(right: 12),
+          child: Text(
+            'K =',
+            style: AppTheme.mono.copyWith(
+              fontSize: 14,
+              fontWeight: FontWeight.w600,
+              color: p.textMuted,
+            ),
           ),
-        );
-      }),
+        ),
+        Expanded(
+          child: MatrixBrackets(
+            bracketColor: p.borderStrong,
+            bracketWidth: 8,
+            strokeWidth: 1.6,
+            spacing: 10,
+            child: Column(
+              children: List.generate(_matrixSize, (r) {
+                return Padding(
+                  padding: EdgeInsets.only(
+                    bottom: r == _matrixSize - 1 ? 0 : 8,
+                  ),
+                  child: Row(
+                    children: List.generate(_matrixSize, (c) {
+                      final ctrl = _matrixControllers[r * _matrixSize + c];
+                      return Expanded(
+                        child: Padding(
+                          padding: EdgeInsets.only(
+                            right: c == _matrixSize - 1 ? 0 : 8,
+                          ),
+                          child: TextField(
+                            controller: ctrl,
+                            keyboardType: const TextInputType.numberWithOptions(
+                              signed: true,
+                            ),
+                            textAlign: TextAlign.center,
+                            inputFormatters: [
+                              FilteringTextInputFormatter.allow(
+                                RegExp(r'^-?\d*'),
+                              ),
+                              LengthLimitingTextInputFormatter(4),
+                            ],
+                            style: AppTheme.mono.copyWith(
+                              fontSize: 16,
+                              fontWeight: FontWeight.w600,
+                              color: p.textPrimary,
+                            ),
+                            onChanged: (_) => setState(() => _result = null),
+                            decoration: InputDecoration(
+                              isDense: true,
+                              contentPadding: const EdgeInsets.symmetric(
+                                vertical: 11,
+                              ),
+                              filled: true,
+                              fillColor: p.surfaceRecessed,
+                              hintText: '0',
+                              hintStyle: AppTheme.mono.copyWith(
+                                color: p.textMuted.withValues(alpha: 0.45),
+                              ),
+                              enabledBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(color: p.border),
+                              ),
+                              focusedBorder: OutlineInputBorder(
+                                borderRadius: BorderRadius.circular(8),
+                                borderSide: BorderSide(
+                                  color: p.accent,
+                                  width: 1.5,
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      );
+                    }),
+                  ),
+                );
+              }),
+            ),
+          ),
+        ),
+      ],
     );
   }
 
   Widget _buildKeywordInput(String cleanedKeyword, int neededChars) {
+    final p = context.palette;
     final parsedMatrix = _parseCurrentKeyMatrix();
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -632,11 +698,11 @@ class _HomeScreenState extends State<HomeScreen> {
             FilteringTextInputFormatter.allow(RegExp(r'[a-zA-Z]')),
             LengthLimitingTextInputFormatter(neededChars),
           ],
-          style: CyberEmeraldTheme.monoStyle.copyWith(
+          style: AppTheme.mono.copyWith(
             fontSize: 16,
-            fontWeight: FontWeight.w700,
+            fontWeight: FontWeight.w600,
             letterSpacing: 3,
-            color: CyberEmeraldColors.textPrimary,
+            color: p.textPrimary,
           ),
           onChanged: (val) {
             final upper = val.toUpperCase();
@@ -650,44 +716,40 @@ class _HomeScreenState extends State<HomeScreen> {
           },
           decoration: InputDecoration(
             hintText: _matrixSize == 2 ? 'Contoh: DDCF' : 'Contoh: GYBNQKURP',
-            hintStyle: CyberEmeraldTheme.monoStyle.copyWith(
-              fontSize: 14,
-              letterSpacing: 1.5,
-              color: CyberEmeraldColors.textMuted.withValues(alpha: 0.5),
+            hintStyle: AppTheme.mono.copyWith(
+              fontSize: 13.5,
+              letterSpacing: 1.2,
+              color: p.textMuted.withValues(alpha: 0.6),
             ),
             suffixText: '${cleanedKeyword.length}/$neededChars',
-            suffixStyle: CyberEmeraldTheme.monoStyle.copyWith(
+            suffixStyle: AppTheme.mono.copyWith(
               fontSize: 12,
+              fontWeight: FontWeight.w600,
               color: cleanedKeyword.length == neededChars
-                  ? CyberEmeraldColors.emeraldLight
-                  : CyberEmeraldColors.textMuted,
+                  ? p.validFg
+                  : p.textMuted,
             ),
             filled: true,
-            fillColor: CyberEmeraldColors.glassInnerCell,
+            fillColor: p.surfaceRecessed,
             contentPadding: const EdgeInsets.symmetric(
               horizontal: 14,
-              vertical: 13,
+              vertical: 12,
             ),
             enabledBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: CyberEmeraldColors.glassBorder,
-              ),
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: p.border),
             ),
             focusedBorder: OutlineInputBorder(
-              borderRadius: BorderRadius.circular(12),
-              borderSide: const BorderSide(
-                color: CyberEmeraldColors.emerald,
-                width: 1.5,
-              ),
+              borderRadius: BorderRadius.circular(10),
+              borderSide: BorderSide(color: p.accent, width: 1.5),
             ),
           ),
         ),
         if (parsedMatrix != null) ...[
-          const SizedBox(height: 12),
+          const SizedBox(height: 14),
           Center(
             child: MatrixDisplay(
-              title: 'Preview Matriks Kunci (A=0 .. Z=25):',
+              title: 'Matriks hasil konversi (A=0 .. Z=25)',
               matrix: parsedMatrix,
             ),
           ),
@@ -701,7 +763,9 @@ class _HomeScreenState extends State<HomeScreen> {
     int keywordLen,
     int neededChars,
   ) {
+    final p = context.palette;
     final bool isValid = validation?.isValid ?? false;
+
     final String text;
     if (validation == null) {
       text = _keyInputMode == _KeyInputMode.numbers
@@ -711,37 +775,45 @@ class _HomeScreenState extends State<HomeScreen> {
       text = validation.message;
     }
 
-    final bgColor = validation == null
-        ? CyberEmeraldColors.warningBg
-        : (isValid ? CyberEmeraldColors.validBg : CyberEmeraldColors.errorBg);
-    final fgColor = validation == null
-        ? CyberEmeraldColors.warningText
-        : (isValid
-              ? CyberEmeraldColors.validText
-              : CyberEmeraldColors.errorText);
-    final icon = validation == null
-        ? Icons.info_outline_rounded
-        : (isValid
-              ? Icons.check_circle_outline_rounded
-              : Icons.error_outline_rounded);
+    final Color bgColor;
+    final Color fgColor;
+    final Color borderColor;
+    final IconData icon;
+
+    if (validation == null) {
+      bgColor = p.warningBg;
+      fgColor = p.warningFg;
+      borderColor = p.warningBorder;
+      icon = Icons.info_outline_rounded;
+    } else if (isValid) {
+      bgColor = p.validBg;
+      fgColor = p.validFg;
+      borderColor = p.validBorder;
+      icon = Icons.check_circle_outline_rounded;
+    } else {
+      bgColor = p.errorBg;
+      fgColor = p.errorFg;
+      borderColor = p.errorBorder;
+      icon = Icons.error_outline_rounded;
+    }
 
     return Container(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 9),
       decoration: BoxDecoration(
         color: bgColor,
-        borderRadius: BorderRadius.circular(12),
-        border: Border.all(color: fgColor.withValues(alpha: 0.35)),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: borderColor),
       ),
       child: Row(
         children: [
-          Icon(icon, size: 16, color: fgColor),
+          Icon(icon, size: 15, color: fgColor),
           const SizedBox(width: 8),
           Expanded(
             child: Text(
               text,
               style: TextStyle(
                 fontSize: 12,
-                fontWeight: FontWeight.w600,
+                fontWeight: FontWeight.w500,
                 color: fgColor,
               ),
             ),
@@ -752,23 +824,41 @@ class _HomeScreenState extends State<HomeScreen> {
   }
 
   Widget _buildInputCard() {
+    final p = context.palette;
     final isEncrypt = _cipherMode == _CipherMode.encrypt;
 
-    return GlassCard(
+    return SurfaceCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
               Text(
-                isEncrypt ? 'Plaintext (A–Z)' : 'Ciphertext (A–Z)',
-                style: const TextStyle(
-                  fontSize: 14,
-                  fontWeight: FontWeight.w700,
-                  color: CyberEmeraldColors.textPrimary,
+                isEncrypt ? 'Plaintext' : 'Ciphertext',
+                style: TextStyle(
+                  fontSize: 13.5,
+                  fontWeight: FontWeight.w600,
+                  color: p.textPrimary,
                 ),
               ),
+              const SizedBox(width: 8),
+              Container(
+                padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                decoration: BoxDecoration(
+                  color: p.surfaceRecessed,
+                  borderRadius: BorderRadius.circular(5),
+                  border: Border.all(color: p.border),
+                ),
+                child: Text(
+                  'A–Z',
+                  style: AppTheme.mono.copyWith(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: p.textMuted,
+                  ),
+                ),
+              ),
+              const Spacer(),
               ValueListenableBuilder<TextEditingValue>(
                 valueListenable: _textInputController,
                 builder: (context, value, _) {
@@ -780,12 +870,18 @@ class _HomeScreenState extends State<HomeScreen> {
                         setState(() => _result = null);
                       }
                     },
-                    child: const Text(
-                      'Hapus',
-                      style: TextStyle(
-                        fontSize: 12,
-                        fontWeight: FontWeight.w600,
-                        color: CyberEmeraldColors.textMuted,
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
+                      child: Text(
+                        'Hapus',
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w500,
+                          color: p.textMuted,
+                        ),
                       ),
                     ),
                   );
@@ -799,11 +895,11 @@ class _HomeScreenState extends State<HomeScreen> {
             minLines: 2,
             maxLines: 4,
             textCapitalization: TextCapitalization.characters,
-            style: CyberEmeraldTheme.monoStyle.copyWith(
+            style: AppTheme.mono.copyWith(
               fontSize: 15,
               fontWeight: FontWeight.w600,
               letterSpacing: 1.2,
-              color: CyberEmeraldColors.textPrimary,
+              color: p.textPrimary,
             ),
             onChanged: (_) {
               if (_result != null) {
@@ -814,25 +910,22 @@ class _HomeScreenState extends State<HomeScreen> {
               hintText: isEncrypt
                   ? 'Ketik pesan di sini (misal: HELP)...'
                   : 'Ketik ciphertext di sini (misal: HIAT)...',
-              hintStyle: const TextStyle(
+              hintStyle: TextStyle(
                 fontSize: 13.5,
-                color: CyberEmeraldColors.textMuted,
+                color: p.textMuted,
+                fontFamily: null,
+                letterSpacing: 0,
               ),
               filled: true,
-              fillColor: CyberEmeraldColors.glassInnerCell,
+              fillColor: p.surfaceRecessed,
               contentPadding: const EdgeInsets.all(14),
               enabledBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: CyberEmeraldColors.glassBorder,
-                ),
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: p.border),
               ),
               focusedBorder: OutlineInputBorder(
-                borderRadius: BorderRadius.circular(14),
-                borderSide: const BorderSide(
-                  color: CyberEmeraldColors.emerald,
-                  width: 1.5,
-                ),
+                borderRadius: BorderRadius.circular(10),
+                borderSide: BorderSide(color: p.accent, width: 1.5),
               ),
             ),
           ),
@@ -845,21 +938,35 @@ class _HomeScreenState extends State<HomeScreen> {
                 cleaned,
                 _matrixSize,
               ).paddingCount;
+
               return Padding(
                 padding: const EdgeInsets.only(top: 10),
-                child: Wrap(
-                  spacing: 8,
-                  runSpacing: 6,
+                child: Row(
                   children: [
-                    _infoChip(
-                      'Teks bersih: ${cleaned.length} huruf',
-                      CyberEmeraldColors.textSecondary,
-                    ),
-                    if (paddingCount > 0)
-                      _infoChip(
-                        'Padding otomatis: +$paddingCount huruf X',
-                        CyberEmeraldColors.warningText,
+                    Text(
+                      '${cleaned.length} huruf bersih',
+                      style: AppTheme.mono.copyWith(
+                        fontSize: 11.5,
+                        color: p.textMuted,
                       ),
+                    ),
+                    if (paddingCount > 0) ...[
+                      Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 6),
+                        child: Text(
+                          '·',
+                          style: TextStyle(color: p.textMuted),
+                        ),
+                      ),
+                      Text(
+                        'Padding +$paddingCount X',
+                        style: AppTheme.mono.copyWith(
+                          fontSize: 11.5,
+                          fontWeight: FontWeight.w600,
+                          color: p.warningFg,
+                        ),
+                      ),
+                    ],
                   ],
                 ),
               );
@@ -870,159 +977,92 @@ class _HomeScreenState extends State<HomeScreen> {
     );
   }
 
-  Widget _infoChip(String label, Color color) {
-    return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 4),
-      decoration: BoxDecoration(
-        color: CyberEmeraldColors.glassInnerCell,
-        borderRadius: BorderRadius.circular(8),
-        border: Border.all(color: CyberEmeraldColors.glassBorder),
-      ),
-      child: Text(
-        label,
-        style: TextStyle(
-          fontSize: 11.5,
-          fontWeight: FontWeight.w500,
-          color: color,
-        ),
-      ),
-    );
-  }
-
   Widget _buildResultCard(HillCipherResult result) {
+    final p = context.palette;
     final isEncrypt = result.isEncrypt;
 
-    return GlassCard(
-      borderColor: CyberEmeraldColors.emerald.withValues(alpha: 0.45),
+    return SurfaceCard(
+      padding: EdgeInsets.zero,
+      borderColor: p.borderStrong,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          Row(
-            children: [
-              Expanded(
-                child: Text(
-                  isEncrypt ? 'Hasil Ciphertext' : 'Hasil Plaintext',
-                  style: const TextStyle(
-                    fontSize: 13,
-                    fontWeight: FontWeight.w600,
-                    color: CyberEmeraldColors.emeraldLight,
-                  ),
-                ),
-              ),
-              // Quick Swap Button
-              InkWell(
-                onTap: _onSwapToOppositeMode,
-                borderRadius: BorderRadius.circular(9),
-                child: Container(
-                  padding: const EdgeInsets.symmetric(
-                    horizontal: 9,
-                    vertical: 5,
-                  ),
-                  decoration: BoxDecoration(
-                    color: CyberEmeraldColors.glassInnerCell,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(color: CyberEmeraldColors.glassBorder),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      const Icon(
-                        Icons.swap_vert_rounded,
-                        size: 14,
-                        color: CyberEmeraldColors.textSecondary,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        isEncrypt ? 'Tes Dekripsi' : 'Tes Enkripsi',
-                        style: const TextStyle(
-                          fontSize: 11.5,
+          Padding(
+            padding: const EdgeInsets.fromLTRB(18, 16, 14, 16),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Expanded(
+                      child: Text(
+                        isEncrypt ? 'Hasil Ciphertext' : 'Hasil Plaintext',
+                        style: TextStyle(
+                          fontSize: 12.5,
                           fontWeight: FontWeight.w600,
-                          color: CyberEmeraldColors.textSecondary,
+                          color: p.textSecondary,
                         ),
                       ),
-                    ],
-                  ),
+                    ),
+                    // Quick Swap Button
+                    _subtleActionPill(
+                      icon: Icons.swap_vert_rounded,
+                      label: isEncrypt ? 'Tes Dekripsi' : 'Tes Enkripsi',
+                      onTap: _onSwapToOppositeMode,
+                    ),
+                    const SizedBox(width: 6),
+                    // Copy Button
+                    _subtleActionPill(
+                      icon: _justCopied
+                          ? Icons.check_rounded
+                          : Icons.copy_rounded,
+                      label: _justCopied ? 'Tersalin' : 'Salin',
+                      highlighted: _justCopied,
+                      onTap: _onCopyResult,
+                    ),
+                  ],
                 ),
-              ),
-              const SizedBox(width: 8),
-              // Copy Button
-              InkWell(
-                onTap: _onCopyResult,
-                borderRadius: BorderRadius.circular(9),
-                child: Container(
+                const SizedBox(height: 12),
+                Container(
+                  width: double.infinity,
                   padding: const EdgeInsets.symmetric(
-                    horizontal: 10,
-                    vertical: 5,
+                    horizontal: 14,
+                    vertical: 14,
                   ),
                   decoration: BoxDecoration(
-                    color: CyberEmeraldColors.validBg,
-                    borderRadius: BorderRadius.circular(9),
-                    border: Border.all(
-                      color: CyberEmeraldColors.emerald.withValues(alpha: 0.4),
+                    color: p.surfaceRecessed,
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(color: p.border),
+                  ),
+                  child: SelectableText(
+                    result.output,
+                    style: AppTheme.mono.copyWith(
+                      fontSize: 22,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 3.2,
+                      color: p.textPrimary,
                     ),
                   ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(
-                        _justCopied ? Icons.check_rounded : Icons.copy_rounded,
-                        size: 14,
-                        color: CyberEmeraldColors.emeraldLight,
-                      ),
-                      const SizedBox(width: 4),
-                      Text(
-                        _justCopied ? 'Tersalin' : 'Salin',
-                        style: const TextStyle(
-                          fontSize: 11.5,
-                          fontWeight: FontWeight.w700,
-                          color: CyberEmeraldColors.emeraldLight,
-                        ),
-                      ),
-                    ],
-                  ),
                 ),
-              ),
-            ],
-          ),
-          const SizedBox(height: 12),
-          Container(
-            width: double.infinity,
-            padding: const EdgeInsets.all(14),
-            decoration: BoxDecoration(
-              color: CyberEmeraldColors.glassInnerCell,
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: CyberEmeraldColors.glassBorder),
-            ),
-            child: SelectableText(
-              result.output,
-              style: CyberEmeraldTheme.monoStyle.copyWith(
-                fontSize: 20,
-                fontWeight: FontWeight.w800,
-                letterSpacing: 3,
-                color: CyberEmeraldColors.textPrimary,
-              ),
+              ],
             ),
           ),
-          const SizedBox(height: 12),
+          Divider(height: 1, color: p.border),
           InkWell(
             onTap: () => showStepByStepSheet(context, result),
-            borderRadius: BorderRadius.circular(12),
-            child: Container(
-              width: double.infinity,
-              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 11),
-              decoration: BoxDecoration(
-                color: CyberEmeraldColors.glassFillStrong,
-                borderRadius: BorderRadius.circular(12),
-                border: Border.all(color: CyberEmeraldColors.glassBorder),
-              ),
-              child: const Row(
+            borderRadius: const BorderRadius.vertical(
+              bottom: Radius.circular(13),
+            ),
+            child: Padding(
+              padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 13),
+              child: Row(
                 children: [
                   Icon(
                     Icons.functions_rounded,
                     size: 17,
-                    color: CyberEmeraldColors.emeraldLight,
+                    color: p.accent,
                   ),
-                  SizedBox(width: 8),
+                  const SizedBox(width: 8),
                   Expanded(
                     child: Text(
                       'Lihat Langkah Perhitungan',
@@ -1030,21 +1070,62 @@ class _HomeScreenState extends State<HomeScreen> {
                       style: TextStyle(
                         fontSize: 13,
                         fontWeight: FontWeight.w600,
-                        color: CyberEmeraldColors.emeraldLight,
+                        color: p.accent,
                       ),
                     ),
                   ),
-                  SizedBox(width: 8),
                   Icon(
-                    Icons.arrow_forward_rounded,
-                    size: 16,
-                    color: CyberEmeraldColors.emeraldLight,
+                    Icons.chevron_right_rounded,
+                    size: 18,
+                    color: p.accent,
                   ),
                 ],
               ),
             ),
           ),
         ],
+      ),
+    );
+  }
+
+  Widget _subtleActionPill({
+    required IconData icon,
+    required String label,
+    required VoidCallback onTap,
+    bool highlighted = false,
+  }) {
+    final p = context.palette;
+    return InkWell(
+      onTap: onTap,
+      borderRadius: BorderRadius.circular(8),
+      child: Container(
+        padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+        decoration: BoxDecoration(
+          color: highlighted ? p.validBg : p.surfaceRecessed,
+          borderRadius: BorderRadius.circular(8),
+          border: Border.all(
+            color: highlighted ? p.validBorder : p.border,
+          ),
+        ),
+        child: Row(
+          mainAxisSize: MainAxisSize.min,
+          children: [
+            Icon(
+              icon,
+              size: 13.5,
+              color: highlighted ? p.validFg : p.textSecondary,
+            ),
+            const SizedBox(width: 4),
+            Text(
+              label,
+              style: TextStyle(
+                fontSize: 11.5,
+                fontWeight: FontWeight.w600,
+                color: highlighted ? p.validFg : p.textSecondary,
+              ),
+            ),
+          ],
+        ),
       ),
     );
   }

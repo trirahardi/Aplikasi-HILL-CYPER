@@ -2,10 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../core/hill_cipher.dart';
-import '../theme/cyber_emerald_theme.dart';
-import 'glass_widgets.dart';
+import '../theme/app_theme.dart';
+import 'cipher_widgets.dart';
 
-/// Shows the step-by-step Hill Cipher calculation inside a frosted glass bottom sheet.
+/// Shows the step-by-step Hill Cipher calculation inside a clean modal bottom sheet.
 Future<void> showStepByStepSheet(
   BuildContext context,
   HillCipherResult result,
@@ -25,33 +25,30 @@ class _StepByStepSheet extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final p = context.palette;
     final isEncrypt = result.isEncrypt;
     final inv = result.inverseDetails;
 
     return DraggableScrollableSheet(
-      initialChildSize: 0.82,
+      initialChildSize: 0.84,
       minChildSize: 0.45,
       maxChildSize: 0.94,
       builder: (context, scrollController) {
         return Container(
           decoration: BoxDecoration(
-            gradient: const LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [Color(0xF70A1D30), Color(0xFA06131F)],
-            ),
-            borderRadius: const BorderRadius.vertical(top: Radius.circular(28)),
-            border: Border.all(color: CyberEmeraldColors.glassBorder),
+            color: p.canvas,
+            borderRadius: const BorderRadius.vertical(top: Radius.circular(20)),
+            border: Border.all(color: p.border),
           ),
           child: Column(
             children: [
               const SizedBox(height: 10),
               // Drag handle
               Container(
-                width: 44,
+                width: 36,
                 height: 4,
                 decoration: BoxDecoration(
-                  color: CyberEmeraldColors.glassBorder,
+                  color: p.borderStrong,
                   borderRadius: BorderRadius.circular(99),
                 ),
               ),
@@ -64,13 +61,13 @@ class _StepByStepSheet extends StatelessWidget {
                       width: 34,
                       height: 34,
                       decoration: BoxDecoration(
-                        gradient: CyberEmeraldColors.primaryGradient,
-                        borderRadius: BorderRadius.circular(10),
+                        color: p.accentSubtle,
+                        borderRadius: BorderRadius.circular(9),
                       ),
-                      child: const Icon(
+                      child: Icon(
                         Icons.functions_rounded,
-                        size: 20,
-                        color: CyberEmeraldColors.onPrimary,
+                        size: 19,
+                        color: p.accent,
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -80,17 +77,19 @@ class _StepByStepSheet extends StatelessWidget {
                         children: [
                           Text(
                             'Langkah ${isEncrypt ? 'Enkripsi' : 'Dekripsi'}',
-                            style: const TextStyle(
+                            style: TextStyle(
                               fontSize: 16,
                               fontWeight: FontWeight.w700,
-                              color: CyberEmeraldColors.textPrimary,
+                              letterSpacing: -0.2,
+                              color: p.textPrimary,
                             ),
                           ),
+                          const SizedBox(height: 1),
                           Text(
-                            'Hill Cipher ${result.size}×${result.size} • Mod 26 • Vektor Kolom',
-                            style: const TextStyle(
-                              fontSize: 12,
-                              color: CyberEmeraldColors.textMuted,
+                            'Hill Cipher ${result.size}×${result.size} · Mod 26 · Vektor Kolom',
+                            style: AppTheme.mono.copyWith(
+                              fontSize: 11,
+                              color: p.textMuted,
                             ),
                           ),
                         ],
@@ -98,15 +97,16 @@ class _StepByStepSheet extends StatelessWidget {
                     ),
                     IconButton(
                       onPressed: () => Navigator.of(context).pop(),
-                      icon: const Icon(
+                      icon: Icon(
                         Icons.close_rounded,
-                        color: CyberEmeraldColors.textSecondary,
+                        size: 20,
+                        color: p.textSecondary,
                       ),
                     ),
                   ],
                 ),
               ),
-              const Divider(height: 1, color: CyberEmeraldColors.glassBorder),
+              Divider(height: 1, color: p.border),
               // Scrollable Steps Body
               Expanded(
                 child: ListView(
@@ -114,30 +114,32 @@ class _StepByStepSheet extends StatelessWidget {
                   padding: const EdgeInsets.fromLTRB(20, 16, 20, 28),
                   children: [
                     _buildSectionCard(
-                      stepNumber: '1',
+                      context,
+                      stepNumber: '01',
                       title: 'Pra-pemrosesan Teks',
                       child: Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          _kvRow('Input asli', result.rawInput),
+                          _kvRow(context, 'Input asli', result.rawInput),
                           const SizedBox(height: 6),
-                          _kvRow('Hanya A–Z', result.cleanedInput),
+                          _kvRow(context, 'Hanya A–Z', result.cleanedInput),
                           const SizedBox(height: 6),
                           _kvRow(
+                            context,
                             'Setelah padding',
                             result.paddingCount > 0
                                 ? '${result.paddedInput} (+${result.paddingCount} huruf X)'
-                                : '${result.paddedInput} (tidak perlu padding)',
+                                : '${result.paddedInput} (tanpa padding)',
                           ),
-                          const SizedBox(height: 10),
-                          const Text(
-                            'Konversi huruf → angka (A=0, B=1, ..., Z=25):',
+                          const SizedBox(height: 12),
+                          Text(
+                            'Konversi huruf → angka (A=0 .. Z=25):',
                             style: TextStyle(
                               fontSize: 12,
-                              color: CyberEmeraldColors.textMuted,
+                              color: p.textMuted,
                             ),
                           ),
-                          const SizedBox(height: 6),
+                          const SizedBox(height: 8),
                           Wrap(
                             spacing: 6,
                             runSpacing: 6,
@@ -152,17 +154,16 @@ class _StepByStepSheet extends StatelessWidget {
                                   vertical: 4,
                                 ),
                                 decoration: BoxDecoration(
-                                  color: CyberEmeraldColors.glassInnerCell,
-                                  borderRadius: BorderRadius.circular(8),
-                                  border: Border.all(
-                                    color: CyberEmeraldColors.glassBorder,
-                                  ),
+                                  color: p.surfaceRecessed,
+                                  borderRadius: BorderRadius.circular(6),
+                                  border: Border.all(color: p.border),
                                 ),
                                 child: Text(
                                   '$ch=$num',
-                                  style: CyberEmeraldTheme.monoStyle.copyWith(
+                                  style: AppTheme.mono.copyWith(
                                     fontSize: 12,
-                                    color: CyberEmeraldColors.emeraldLight,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.textPrimary,
                                   ),
                                 ),
                               );
@@ -174,44 +175,48 @@ class _StepByStepSheet extends StatelessWidget {
                     const SizedBox(height: 14),
                     if (isEncrypt)
                       _buildSectionCard(
-                        stepNumber: '2',
+                        context,
+                        stepNumber: '02',
                         title: 'Matriks Kunci (K)',
                         child: MatrixDisplay(matrix: result.keyMatrix),
                       )
                     else if (inv != null)
                       _buildSectionCard(
-                        stepNumber: '2',
+                        context,
+                        stepNumber: '02',
                         title: 'Pencarian Matriks Invers (K⁻¹ mod 26)',
                         child: Column(
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
                             MatrixDisplay(
-                              title: 'Matriks Kunci K:',
+                              title: 'Matriks Kunci K',
                               matrix: result.keyMatrix,
                             ),
                             const SizedBox(height: 12),
                             _monoLine(
+                              context,
                               'det(K) = ${inv.rawDeterminant} ≡ ${inv.detMod26} (mod 26)',
                             ),
                             const SizedBox(height: 4),
                             _monoLine(
-                              'det(K)⁻¹ mod 26 = ${inv.detInverse}  (karena ${inv.detMod26} × ${inv.detInverse} = ${inv.detMod26 * inv.detInverse} ≡ 1 mod 26)',
+                              context,
+                              'det(K)⁻¹ mod 26 = ${inv.detInverse}  (${inv.detMod26} × ${inv.detInverse} = ${inv.detMod26 * inv.detInverse} ≡ 1 mod 26)',
                             ),
-                            const SizedBox(height: 12),
+                            const SizedBox(height: 14),
                             Wrap(
                               spacing: 14,
                               runSpacing: 12,
                               children: [
                                 MatrixDisplay(
-                                  title: 'Adjoin adj(K):',
+                                  title: 'Adjoin adj(K)',
                                   matrix: inv.adjugateMatrix,
-                                  accentColor: CyberEmeraldColors.cyan,
+                                  accentColor: p.borderStrong,
                                 ),
                                 MatrixDisplay(
                                   title:
-                                      'K⁻¹ = ${inv.detInverse} · adj(K) mod 26:',
+                                      'K⁻¹ = ${inv.detInverse} · adj(K) mod 26',
                                   matrix: inv.inverseMatrix,
-                                  accentColor: CyberEmeraldColors.emeraldLight,
+                                  accentColor: p.accent,
                                 ),
                               ],
                             ),
@@ -220,7 +225,8 @@ class _StepByStepSheet extends StatelessWidget {
                       ),
                     const SizedBox(height: 14),
                     _buildSectionCard(
-                      stepNumber: '3',
+                      context,
+                      stepNumber: '03',
                       title: isEncrypt
                           ? 'Perkalian Blok: C = (K × P) mod 26'
                           : 'Perkalian Blok: P = (K⁻¹ × C) mod 26',
@@ -231,11 +237,9 @@ class _StepByStepSheet extends StatelessWidget {
                             margin: const EdgeInsets.only(bottom: 10),
                             padding: const EdgeInsets.all(12),
                             decoration: BoxDecoration(
-                              color: CyberEmeraldColors.glassInnerCell,
-                              borderRadius: BorderRadius.circular(14),
-                              border: Border.all(
-                                color: CyberEmeraldColors.glassBorder,
-                              ),
+                              color: p.surfaceRecessed,
+                              borderRadius: BorderRadius.circular(10),
+                              border: Border.all(color: p.border),
                             ),
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
@@ -245,34 +249,30 @@ class _StepByStepSheet extends StatelessWidget {
                                     Expanded(
                                       child: Text(
                                         'Blok ${step.blockIndex}: ${step.inputLetters} → ${step.inputVector}',
-                                        style: CyberEmeraldTheme.monoStyle
-                                            .copyWith(
-                                              fontSize: 12.5,
-                                              fontWeight: FontWeight.w700,
-                                              color: CyberEmeraldColors
-                                                  .textPrimary,
-                                            ),
+                                        style: AppTheme.mono.copyWith(
+                                          fontSize: 12.5,
+                                          fontWeight: FontWeight.w700,
+                                          color: p.textPrimary,
+                                        ),
                                       ),
                                     ),
                                     const SizedBox(width: 8),
                                     Container(
                                       padding: const EdgeInsets.symmetric(
                                         horizontal: 8,
-                                        vertical: 2,
+                                        vertical: 3,
                                       ),
                                       decoration: BoxDecoration(
-                                        color: CyberEmeraldColors.validBg,
+                                        color: p.accentSubtle,
                                         borderRadius: BorderRadius.circular(6),
                                       ),
                                       child: Text(
                                         '→ ${step.outputLetters}',
-                                        style: CyberEmeraldTheme.monoStyle
-                                            .copyWith(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w700,
-                                              color: CyberEmeraldColors
-                                                  .emeraldLight,
-                                            ),
+                                        style: AppTheme.mono.copyWith(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: p.accent,
+                                        ),
                                       ),
                                     ),
                                   ],
@@ -283,12 +283,10 @@ class _StepByStepSheet extends StatelessWidget {
                                     padding: const EdgeInsets.only(bottom: 3),
                                     child: Text(
                                       'Baris ${i + 1}: ${step.rowEquations[i]}',
-                                      style: CyberEmeraldTheme.monoStyle
-                                          .copyWith(
-                                            fontSize: 11.5,
-                                            color: CyberEmeraldColors
-                                                .textSecondary,
-                                          ),
+                                      style: AppTheme.mono.copyWith(
+                                        fontSize: 11.5,
+                                        color: p.textSecondary,
+                                      ),
                                     ),
                                   );
                                 }),
@@ -300,17 +298,9 @@ class _StepByStepSheet extends StatelessWidget {
                     ),
                     const SizedBox(height: 14),
                     // Final Output Summary
-                    Container(
+                    SurfaceCard(
                       padding: const EdgeInsets.all(16),
-                      decoration: BoxDecoration(
-                        color: CyberEmeraldColors.validBg,
-                        borderRadius: BorderRadius.circular(18),
-                        border: Border.all(
-                          color: CyberEmeraldColors.emerald.withValues(
-                            alpha: 0.45,
-                          ),
-                        ),
-                      ),
+                      borderColor: p.borderStrong,
                       child: Row(
                         children: [
                           Expanded(
@@ -321,26 +311,27 @@ class _StepByStepSheet extends StatelessWidget {
                                   isEncrypt
                                       ? 'Hasil Akhir Ciphertext'
                                       : 'Hasil Akhir Plaintext',
-                                  style: const TextStyle(
+                                  style: TextStyle(
                                     fontSize: 12,
-                                    color: CyberEmeraldColors.emeraldLight,
+                                    fontWeight: FontWeight.w600,
+                                    color: p.textSecondary,
                                   ),
                                 ),
                                 const SizedBox(height: 4),
                                 SelectableText(
                                   result.output,
-                                  style: CyberEmeraldTheme.monoStyle.copyWith(
-                                    fontSize: 18,
-                                    fontWeight: FontWeight.w800,
-                                    letterSpacing: 2.5,
-                                    color: CyberEmeraldColors.textPrimary,
+                                  style: AppTheme.mono.copyWith(
+                                    fontSize: 20,
+                                    fontWeight: FontWeight.w700,
+                                    letterSpacing: 2.8,
+                                    color: p.textPrimary,
                                   ),
                                 ),
                               ],
                             ),
                           ),
-                          IconButton.filledTonal(
-                            onPressed: () {
+                          InkWell(
+                            onTap: () {
                               Clipboard.setData(
                                 ClipboardData(text: result.output),
                               );
@@ -351,12 +342,20 @@ class _StepByStepSheet extends StatelessWidget {
                                 ),
                               );
                             },
-                            style: IconButton.styleFrom(
-                              backgroundColor:
-                                  CyberEmeraldColors.glassFillStrong,
-                              foregroundColor: CyberEmeraldColors.emeraldLight,
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: p.surfaceRecessed,
+                                borderRadius: BorderRadius.circular(10),
+                                border: Border.all(color: p.border),
+                              ),
+                              child: Icon(
+                                Icons.copy_rounded,
+                                size: 18,
+                                color: p.textPrimary,
+                              ),
                             ),
-                            icon: const Icon(Icons.copy_rounded, size: 18),
                           ),
                         ],
                       ),
@@ -371,37 +370,34 @@ class _StepByStepSheet extends StatelessWidget {
     );
   }
 
-  Widget _buildSectionCard({
+  Widget _buildSectionCard(
+    BuildContext context, {
     required String stepNumber,
     required String title,
     required Widget child,
   }) {
-    return Container(
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: CyberEmeraldColors.glassFill,
-        borderRadius: BorderRadius.circular(18),
-        border: Border.all(color: CyberEmeraldColors.glassBorder),
-      ),
+    final p = context.palette;
+
+    return SurfaceCard(
+      padding: const EdgeInsets.all(16),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
             children: [
               Container(
-                width: 24,
-                height: 24,
-                alignment: Alignment.center,
+                padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                 decoration: BoxDecoration(
-                  color: CyberEmeraldColors.validBg,
-                  borderRadius: BorderRadius.circular(8),
+                  color: p.surfaceRecessed,
+                  borderRadius: BorderRadius.circular(6),
+                  border: Border.all(color: p.border),
                 ),
                 child: Text(
                   stepNumber,
-                  style: const TextStyle(
-                    fontSize: 12,
-                    fontWeight: FontWeight.w800,
-                    color: CyberEmeraldColors.emeraldLight,
+                  style: AppTheme.mono.copyWith(
+                    fontSize: 11,
+                    fontWeight: FontWeight.w700,
+                    color: p.textSecondary,
                   ),
                 ),
               ),
@@ -409,10 +405,10 @@ class _StepByStepSheet extends StatelessWidget {
               Expanded(
                 child: Text(
                   title,
-                  style: const TextStyle(
+                  style: TextStyle(
                     fontSize: 13.5,
-                    fontWeight: FontWeight.w700,
-                    color: CyberEmeraldColors.textPrimary,
+                    fontWeight: FontWeight.w600,
+                    color: p.textPrimary,
                   ),
                 ),
               ),
@@ -425,7 +421,8 @@ class _StepByStepSheet extends StatelessWidget {
     );
   }
 
-  Widget _kvRow(String label, String value) {
+  Widget _kvRow(BuildContext context, String label, String value) {
+    final p = context.palette;
     return Row(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
@@ -433,19 +430,16 @@ class _StepByStepSheet extends StatelessWidget {
           width: 112,
           child: Text(
             label,
-            style: const TextStyle(
-              fontSize: 12,
-              color: CyberEmeraldColors.textMuted,
-            ),
+            style: TextStyle(fontSize: 12, color: p.textMuted),
           ),
         ),
         Expanded(
           child: Text(
             value,
-            style: CyberEmeraldTheme.monoStyle.copyWith(
+            style: AppTheme.mono.copyWith(
               fontSize: 12.5,
               fontWeight: FontWeight.w600,
-              color: CyberEmeraldColors.textPrimary,
+              color: p.textPrimary,
             ),
           ),
         ),
@@ -453,13 +447,14 @@ class _StepByStepSheet extends StatelessWidget {
     );
   }
 
-  Widget _monoLine(String text) {
+  Widget _monoLine(BuildContext context, String text) {
+    final p = context.palette;
     return Text(
       text,
-      style: CyberEmeraldTheme.monoStyle.copyWith(
+      style: AppTheme.mono.copyWith(
         fontSize: 12,
-        color: CyberEmeraldColors.textSecondary,
-        height: 1.4,
+        color: p.textSecondary,
+        height: 1.45,
       ),
     );
   }
